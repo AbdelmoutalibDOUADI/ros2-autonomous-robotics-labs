@@ -1,0 +1,26 @@
+# --- Artefacts colcon (racine du workspace) ---
+/build/
+/install/
+/log/
+
+# --- Artefacts colcon créés par erreur dans src/ ---
+/src/build/
+/src/install/
+/src/log/
+
+# --- Packages non publiés dans ce dépôt ---
+/src/intro_ros/
+/src/planification/
+
+# --- Arbres TF générés par view_frames ---
+/frames_*.gv
+/frames_*.pdf
+
+# --- Python ---
+__pycache__/
+*.pyc
+
+# --- Éditeurs ---
+.vscode/
+*.swp
+*~

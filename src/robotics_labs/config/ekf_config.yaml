@@ -1,0 +1,125 @@
+### =========================================================================
+### TP 4 : Configuration du Filtre de Kalman Étendu (robot_localization)
+### =========================================================================
+
+ekf_filter_node:
+  ros__parameters:
+    # Fréquence de prédiction/mise à jour du filtre (en Hz)
+    frequency: 30.0
+
+    # Délai maximal avant de considérer un capteur en timeout (en secondes)
+    sensor_timeout: 0.1
+
+    # TODO 1 : Le TurtleBot 4 évolue sur un plan 2D (sol plat).
+    # Activez le mode 2D pour ignorer z, roll, pitch et leurs dérivées.
+    two_d_mode: true
+
+    # Publication de la transformation TF (world_frame -> base_link_frame)
+    publish_tf: true
+    publish_acceleration: false
+
+    # Repères (Frames) standards ROS 2
+    map_frame: map
+    odom_frame: odom
+    base_link_frame: base_link
+    world_frame: odom
+
+    # =========================================================================
+    # RAPPEL : Structure du vecteur d'état à 15 variables dans robot_localization
+    # Chaque tableau *_config contient 15 booléens (true/false) dans l'ordre :
+    #   [ x,      y,      z,
+    #     roll,   pitch,  yaw,
+    #     vx,     vy,     vz,
+    #     vroll,  vpitch, vyaw,
+    #     ax,     ay,     az ]
+    # =========================================================================
+
+    # -------------------------------------------------------------------------
+    # CAPTEUR 1 : Odométrie Roues (odom0) - Proprioceptif (haute fréquence)
+    # -------------------------------------------------------------------------
+    # Rappel cours (Module 2) : Les encodeurs ont une excellente précision à
+    # court terme sur les vitesses, mais leur position intégrée (x, y) dérive.
+    odom0: /odom/wheel
+    # TODO 2 : Sélectionnez uniquement les vitesses linéaires (vx, vy) et la
+    # vitesse angulaire (vyaw) de l'odométrie roues (laissez x, y à false).
+    odom0_config: [false, false, false,
+                   false, false, false,
+                   true, true, false,
+                   false, false, true,
+                   false, false, false]
+    odom0_queue_size: 10
+    odom0_differential: false
+    odom0_relative: false
+
+    # -------------------------------------------------------------------------
+    # CAPTEUR 2 : Centrale Inertielle / IMU (imu0) - Proprioceptif (haute fréquence)
+    # -------------------------------------------------------------------------
+    # Rappel cours (Module 2) : Le gyroscope mesure précisément la rotation
+    # (yaw et vyaw), tandis que la double intégration d'accélération dérive vite.
+    imu0: /imu/data
+    # TODO 3 : Sélectionnez l'orientation en lacet (yaw) et la vitesse
+    # angulaire (vyaw).
+    imu0_config: [false, false, false,
+                  false, false, true,
+                  false, false, false,
+                  false, false, true,
+                  false, false, false]
+    imu0_queue_size: 10
+    imu0_differential: false
+    imu0_relative: true
+    imu0_remove_gravitational_acceleration: true
+
+    # -------------------------------------------------------------------------
+    # CAPTEUR 3 : GNSS / GPS Local ENU (odom1) - Extéroceptif (basse fréquence)
+    # -------------------------------------------------------------------------
+    # Rappel cours (Module 2) : Le GNSS fournit une position absolue (x, y)
+    # sans dérive à long terme, venant corriger la prédiction proprioceptive.
+    odom1: /gps/odom
+    # TODO 4 : Sélectionnez uniquement la position absolue (x, y) du GPS.
+    odom1_config: [true, true, false,
+                   false, false, false,
+                   false, false, false,
+                   false, false, false,
+                   false, false, false]
+    odom1_queue_size: 5
+    odom1_differential: true
+    odom1_relative: false
+
+    # -------------------------------------------------------------------------
+    # MATRICE DE COVARIANCE DU BRUIT DE PROCESSUS (Q) - 15x15 diagonale
+    # Représente l'incertitude du modèle cinématique entre deux prédictions.
+    # -------------------------------------------------------------------------
+    process_noise_covariance: [0.05, 0.0,  0.0,  0.0,  0.0,  0.0,  0.0,   0.0,   0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
+                               0.0,  0.05, 0.0,  0.0,  0.0,  0.0,  0.0,   0.0,   0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
+                               0.0,  0.0,  0.06, 0.0,  0.0,  0.0,  0.0,   0.0,   0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
+                               0.0,  0.0,  0.0,  0.03, 0.0,  0.0,  0.0,   0.0,   0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
+                               0.0,  0.0,  0.0,  0.0,  0.03, 0.0,  0.0,   0.0,   0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
+                               0.0,  0.0,  0.0,  0.0,  0.0,  0.06, 0.0,   0.0,   0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
+                               0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.025, 0.0,   0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
+                               0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,   0.025, 0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
+                               0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,   0.0,   0.04, 0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
+                               0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,   0.0,   0.0,  0.01, 0.0,  0.0,  0.0,  0.0,  0.0,
+                               0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,   0.0,   0.0,  0.0,  0.01, 0.0,  0.0,  0.0,  0.0,
+                               0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,   0.0,   0.0,  0.0,  0.0,  0.02, 0.0,  0.0,  0.0,
+                               0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,   0.0,   0.0,  0.0,  0.0,  0.0,  0.01, 0.0,  0.0,
+                               0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,   0.0,   0.0,  0.0,  0.0,  0.0,  0.0,  0.01, 0.0,
+                               0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,   0.0,   0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.015]
+
+    # -------------------------------------------------------------------------
+    # COVARIANCE D'ESTIMATION INITIALE (P0) - 15x15 diagonale
+    # -------------------------------------------------------------------------
+    initial_estimate_covariance: [1e-9, 0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
+                                  0.0,  1e-9, 0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
+                                  0.0,  0.0,  1e-9, 0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
+                                  0.0,  0.0,  0.0,  1e-9, 0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
+                                  0.0,  0.0,  0.0,  0.0,  1e-9, 0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
+                                  0.0,  0.0,  0.0,  0.0,  0.0,  1e-9, 0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
+                                  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  1e-9, 0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
+                                  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  1e-9, 0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
+                                  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  1e-9, 0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
+                                  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  1e-9, 0.0,  0.0,  0.0,  0.0,  0.0,
+                                  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  1e-9, 0.0,  0.0,  0.0,  0.0,
+                                  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  1e-9, 0.0,  0.0,  0.0,
+                                  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  1e-9, 0.0,  0.0,
+                                  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  1e-9, 0.0,
+                                  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  1e-9]
