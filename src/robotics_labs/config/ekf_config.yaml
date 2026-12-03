@@ -82,7 +82,7 @@ ekf_filter_node:
                    false, false, false,
                    false, false, false]
     odom1_queue_size: 5
-    odom1_differential: true
+    odom1_differential: false
     odom1_relative: false
 
     # -------------------------------------------------------------------------

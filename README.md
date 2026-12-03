@@ -77,7 +77,7 @@ src/robotics_labs/
 │   ├── odometry_node.cpp       # TP1 - Nœud d'odométrie (/joint_states -> /odom + TF odom->base_link)
 │   ├── coordinate_converter.cpp# TP2 - Conversions WGS84 -> ECEF -> ENU
 │   ├── gps_georef_node.cpp     # TP2 - Nœud de géoréférencement (/gps/fix -> /gps/local_pose)
-│   ├── parser_nmea.cpp         # TP2 - Bonus : parser de trames NMEA GGA (hors CMakeLists, en cours)
+│   ├── parser_nmea.cpp         # TP2 - Bonus : parser de trames NMEA GGA/RMC (hors CMakeLists)
 │   ├── lidar_reactive_node.cpp # TP3 - Contrôle réactif LiDAR (/scan -> /cmd_vel)
 │   └── fusion_evaluator_node.cpp # TP4 - Évaluation de l'EKF (erreur + trajectoire filtrée)
 ├── scripts/                    # Simulateurs fournis avec le sujet
@@ -196,24 +196,32 @@ Le message « Origine GPS locale enregistree ! » s'affiche au premier point, pu
 positions de l'ordre de la dizaine de mètres en Est/Nord (trajectoire circulaire du faux GPS), avec une faible
 variation en altitude. La configuration `config.rviz` contient un affichage Odometry sur `/gps/local_pose`.
 
-### Bonus — Parser NMEA (en cours)
+### Bonus — Parser NMEA
 
-`src/parser_nmea.cpp` contient la structure `GpsData` et la classe `NmeaParser` (`verifyChecksum()`,
-`parseGGA()`). Ce fichier est un programme autonome, indépendant de ROS, et n'est volontairement **pas déclaré
-dans le `CMakeLists.txt`**.
+`src/parser_nmea.cpp` contient la structure `GpsData` et la classe `NmeaParser`. Ce fichier est un programme
+autonome, indépendant de ROS, et n'est volontairement **pas déclaré dans le `CMakeLists.txt`**.
 
-État actuel : **non terminé**. Les deux méthodes sont encore des squelettes (TODO) et le fichier ne contient pas
-encore de fonction `main()`. Il peut être vérifié syntaxiquement avec :
+- `verifyChecksum()` : recalcule le checksum par un XOR sur tous les caractères compris entre `$` et `*`, puis
+  le compare à la valeur hexadécimale à deux chiffres qui suit le `*`.
+- `parseGGA()` : vérifie le checksum et le type de trame, puis extrait l'heure UTC, la latitude, la longitude,
+  l'altitude et la qualité du fix. Les coordonnées sont converties du format `DDMM.MMMM` (ou `DDDMM.MMMM`) en
+  degrés décimaux, avec un signe négatif pour les hémisphères S et W. Une trame sans fix est marquée non valide.
+- `parseRMC()` : extrait l'heure UTC, le statut (`A` = valide, `V` = invalide), la position, la vitesse au sol
+  en nœuds et en m/s (1 nœud = 0.514444 m/s) et le cap en degrés.
+- `main()` : programme de test sur une trame GGA, une trame RMC et une trame GGA au checksum corrompu.
+
+Compilation et exécution (depuis la racine du workspace) :
 
 ```bash
-g++ -std=c++17 -fsyntax-only src/robotics_labs/src/parser_nmea.cpp
+g++ -std=c++17 src/robotics_labs/src/parser_nmea.cpp -o parser_nmea && ./parser_nmea
 ```
 
-Une fois une fonction `main()` ajoutée, il se compilera en exécutable avec :
+Sortie obtenue :
 
-```bash
-g++ -std=c++17 -o parser_nmea src/robotics_labs/src/parser_nmea.cpp
-./parser_nmea
+```
+GGA valide=1 heure=123519 lat=48.117300 lon=11.516667 alt=545.400000 m fix=1
+RMC valide=1 heure=123519 vitesse=22.400000 noeuds (11.523546 m/s) cap=84.400000 deg
+Trame corrompue -> valide=0
 ```
 
 ---
@@ -316,11 +324,11 @@ nœud `ekf_node` du package `robot_localization`, et mesurer l'erreur d'estimati
 |---------|----------------------------|--------------------------------------------|
 | `odom0` | vx, vy, vyaw               | positions x, y non utilisées (elles dérivent) |
 | `imu0`  | yaw, vyaw                  | `imu0_relative: true`                      |
-| `odom1` | x, y                       | `odom1_differential: true`                 |
+| `odom1` | x, y                       | `odom1_differential: false`                |
 
-Remarque : le GPS est actuellement configuré avec `odom1_differential: true`. Dans ce mode, `robot_localization`
-fusionne les variations successives de position plutôt que la position absolue ; ce réglage est encore à valider,
-puisque l'intérêt du GPS est justement d'apporter une position absolue sans dérive.
+Avec `odom1_differential: false`, `robot_localization` fusionne directement la position GPS absolue (x, y) : cette
+mesure, sans dérive à long terme, recale régulièrement l'estimation et borne ainsi la dérive accumulée par
+l'odométrie roues.
 
 Le fichier YAML étant installé dans `install/`, toute modification nécessite de relancer
 `colcon build --packages-select robotics_labs` (ou de compiler avec `--symlink-install`).
