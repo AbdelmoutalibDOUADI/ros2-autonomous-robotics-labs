@@ -50,13 +50,18 @@ add_executable(fusion_evaluator_node src/fusion_evaluator_node.cpp)
 ament_target_dependencies(fusion_evaluator_node
   rclcpp nav_msgs geometry_msgs
 )
-
+# --- TP 5 : Noeud de suivi du SLAM ---
+add_executable(slam_monitor_node src/slam_monitoring.cpp)
+ament_target_dependencies(slam_monitor_node
+  rclcpp nav_msgs geometry_msgs tf2 tf2_ros
+)
 # Installation des exécutables
 install(TARGETS
   odometry_node
   gps_georef_node
   lidar_reactive_node
   fusion_evaluator_node
+  slam_monitor_node
   DESTINATION lib/${PROJECT_NAME}
 )
 
@@ -65,6 +70,7 @@ install(PROGRAMS
   scripts/mock_sensor_node.py
   scripts/mock_maze_sim.py
   scripts/mock_fusion_sim.py
+  scripts/mock_slam_sim.py
   DESTINATION lib/${PROJECT_NAME}
 )
 
@@ -77,5 +83,8 @@ install(DIRECTORY launch
 install(DIRECTORY config
   DESTINATION share/${PROJECT_NAME}
 )
-
+# Installation du dossier maps (maze.png ) -> share/robotics_labs/maps/
+install(DIRECTORY maps
+  DESTINATION share/${PROJECT_NAME}
+)
 ament_package()

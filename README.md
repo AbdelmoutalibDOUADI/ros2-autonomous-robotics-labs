@@ -1,6 +1,6 @@
 # Robotique Avancée pour les Systèmes Autonomes — Travaux pratiques ROS 2
 
-Ce dépôt contient le package ROS 2 `robotics_labs`, qui regroupe mes travaux pratiques (TP1 à TP4) du module
+Ce dépôt contient le package ROS 2 `robotics_labs`, qui regroupe mes travaux pratiques (TP1 à TP5) du module
 « Robotique Avancée pour les Systèmes Autonomes » suivi en 5e année à l'ESIX Normandie.
 
 Les TP sont réalisés sous **ROS 2 Jazzy** (Ubuntu 24.04) avec un **TurtleBot 4 simulé** : le modèle du robot est
@@ -13,6 +13,7 @@ simulés par des nœuds Python fournis avec le sujet.
 | TP2 | Géoréférencement GNSS (WGS84 → ECEF → ENU)          | `gps_georef_node`, `mock_sensor_node.py`      |
 | TP3 | Contrôle réactif à partir d'un LiDAR 2D            | `lidar_reactive_node`, `mock_maze_sim.py`     |
 | TP4 | Fusion de capteurs par filtre de Kalman étendu     | `ekf_node` (robot_localization), `fusion_evaluator_node`, `mock_fusion_sim.py` |
+| TP5 | SLAM avec slam_toolbox                             | `slam_toolbox`, `slam_monitor_node`, `mock_slam_sim.py` |
 
 ---
 
@@ -27,13 +28,21 @@ sudo apt install \
   ros-jazzy-turtlebot4-description \
   ros-jazzy-robot-localization \
   ros-jazzy-rviz2 \
-  python3-numpy
+  ros-jazzy-slam-toolbox \
+  ros-jazzy-teleop-twist-keyboard \
+  ros-jazzy-nav2-map-server \
+  python3-numpy \
+  python3-pil
 ```
 
 - `turtlebot4_description` : modèle URDF du TurtleBot 4 (inclus par tous les fichiers launch)
 - `robot_localization` : nœud `ekf_node` utilisé au TP4
 - `rviz2` : visualisation
-- `python3-numpy` : utilisé par le simulateur de labyrinthe du TP3
+- `python3-numpy` : utilisé par les simulateurs des TP3 et TP5
+- `slam_toolbox` : SLAM 2D par graphe de poses utilisé au TP5
+- `teleop_twist_keyboard` : téléopération du robot au clavier (TP5)
+- `nav2_map_server` : sauvegarde de la carte construite (`map_saver_cli`, TP5)
+- `python3-pil` : lecture de l'image du labyrinthe (`maps/maze.png`) par le simulateur du TP5
 
 ---
 
@@ -70,7 +79,7 @@ dossiers `build/`, `install/` et `log/` parasites dans `src/` (voir « Problème
 
 ```
 src/robotics_labs/
-├── CMakeLists.txt              # Déclaration des 4 exécutables C++ et installation scripts/launch/config
+├── CMakeLists.txt              # Déclaration des 5 exécutables C++ et installation scripts/launch/config/maps
 ├── package.xml                 # Métadonnées et dépendances du package
 ├── src/
 │   ├── kinematics_model.cpp    # TP1 - Modèle cinématique différentiel (direct et inverse)
@@ -79,19 +88,28 @@ src/robotics_labs/
 │   ├── gps_georef_node.cpp     # TP2 - Nœud de géoréférencement (/gps/fix -> /gps/local_pose)
 │   ├── parser_nmea.cpp         # TP2 - Bonus : parser de trames NMEA GGA/RMC (hors CMakeLists)
 │   ├── lidar_reactive_node.cpp # TP3 - Contrôle réactif LiDAR (/scan -> /cmd_vel)
-│   └── fusion_evaluator_node.cpp # TP4 - Évaluation de l'EKF (erreur + trajectoire filtrée)
+│   ├── fusion_evaluator_node.cpp # TP4 - Évaluation de l'EKF (erreur + trajectoire filtrée)
+│   └── slam_monitoring.cpp     # TP5 - Suivi du SLAM (trajectoires, dérive, surface explorée)
 ├── scripts/                    # Simulateurs fournis avec le sujet
 │   ├── mock_sensor_node.py     # TP1/TP2 - Faux encodeurs de roues et faux GPS
 │   ├── mock_maze_sim.py        # TP3 - Labyrinthe 2D, LiDAR simulé, carte d'occupation
-│   └── mock_fusion_sim.py      # TP4 - Vérité terrain, odométrie roues, IMU, GPS local
+│   ├── mock_fusion_sim.py      # TP4 - Vérité terrain, odométrie roues, IMU, GPS local
+│   └── mock_slam_sim.py        # TP5 - Labyrinthe 15 m x 15 m, LiDAR 360°, odométrie dérivante
 ├── launch/
 │   ├── mock_launch.py          # TP1 + TP2
 │   ├── mock_reactive_launch.py # TP3
-│   └── launch_tp4_ekf.py       # TP4
-└── config/
-    ├── config.rviz             # Configuration RViz chargée par mock_launch.py (TP1/TP2)
-    ├── tp_robotics.rviz        # Configuration RViz complète (TP1 à TP4), à charger manuellement
-    └── ekf_config.yaml         # TP4 - Paramètres du filtre EKF (robot_localization)
+│   ├── launch_tp4_ekf.py       # TP4
+│   └── slam_launch.py          # TP5
+├── config/
+│   ├── config.rviz             # Configuration RViz chargée par mock_launch.py (TP1/TP2)
+│   ├── tp_robotics.rviz        # Configuration RViz complète (TP1 à TP4), à charger manuellement
+│   ├── ekf_config.yaml         # TP4 - Paramètres du filtre EKF (robot_localization)
+│   ├── slam_params_solution.yaml # TP5 - Paramètres de slam_toolbox
+│   └── slam_config.rviz        # TP5 - Configuration RViz du SLAM, à charger manuellement
+└── maps/
+    ├── maze.png                # TP5 - Image du labyrinthe utilisée par le simulateur
+    ├── maze_slam_map.pgm       # TP5 - Carte construite par slam_toolbox et sauvegardée
+    └── maze_slam_map.yaml      # TP5 - Métadonnées de la carte sauvegardée (résolution, origine)
 ```
 
 Note : les fichiers `kinematics_model.cpp` et `coordinate_converter.cpp` sont inclus par `#include`,
@@ -371,12 +389,129 @@ L'erreur d'estimation est affichée dans le terminal sous la forme :
 
 ---
 
+## TP5 — SLAM avec slam_toolbox
+
+### Objectif
+
+Construire la carte d'un labyrinthe inconnu tout en s'y localisant (SLAM : localisation et cartographie
+simultanées), sans GPS, à partir du LiDAR et de l'odométrie. L'odométrie dérive ; `slam_toolbox` estime la pose
+du robot dans la carte par appariement de scans et optimisation d'un graphe de poses, et publie la correction
+sous la forme de la TF **`map → odom`**. L'odométrie conserve la TF `odom → base_link` : la chaîne
+`map → odom → base_link` donne ainsi la pose corrigée du robot dans la carte.
+
+### Fichiers concernés
+
+- `config/slam_params_solution.yaml` : configuration de `slam_toolbox` (mode `mapping`, solveur Ceres)
+- `src/slam_monitoring.cpp` : nœud `slam_monitor_node`
+  - TODO 1 : trajectoire odométrique brute publiée sur `/path/odom_raw` (limitée à 2000 poses)
+  - TODO 2 : lecture de la TF `map → base_link` (`lookupTransform`) à 10 Hz
+  - TODO 3 : dérive odométrique compensée `√((x_slam − x_odom)² + (y_slam − y_odom)²)`, affichée toutes les 2 s,
+    et trajectoire SLAM publiée sur `/path/slam`
+  - TODO 4 : parcours de la grille `/map` (−1 inconnu, 0 libre, 100 occupé) et calcul de la surface explorée
+    (libre + occupée) en m², l'aire d'une cellule valant `resolution²`
+- `scripts/mock_slam_sim.py` : simulateur fourni
+  - labyrinthe lu dans `maps/maze.png` (600 × 600 pixels à 2.5 cm/pixel, soit 15 m × 15 m)
+  - LiDAR 360° simulé par lancer de rayons (portée 0.12 à 8 m), publié à 10 Hz
+  - odométrie volontairement dérivante : facteur 1.02 sur la vitesse linéaire et biais de 0.030 rad/s sur la
+    vitesse angulaire, plus bruit
+  - commande `/cmd_vel` limitée à ±0.5 m/s, robot arrêté après 0,5 s sans commande (sécurité)
+- `launch/slam_launch.py` : description du TurtleBot 4, simulateur, `slam_toolbox` (`online_async_launch.py`),
+  `slam_monitor_node` et RViz2
+- `config/slam_config.rviz` : configuration RViz du TP5
+- `maps/maze.png` : image du labyrinthe
+
+### Topics et TF
+
+| Sens          | Topic / TF                               | Type                       |
+|---------------|------------------------------------------|----------------------------|
+| Entrée        | `/scan`                                  | `sensor_msgs/LaserScan` (LiDAR 360°) |
+| Entrée        | `/odom`                                  | `nav_msgs/Odometry`        |
+| Entrée        | `/cmd_vel`                               | `geometry_msgs/Twist`      |
+| Sortie        | `/map`                                   | `nav_msgs/OccupancyGrid` (slam_toolbox) |
+| Visualisation | `/path/odom_raw`                         | `nav_msgs/Path` (odométrie brute) |
+| Visualisation | `/path/slam`                             | `nav_msgs/Path` (pose SLAM) |
+| TF            | `map → odom → base_link → base_scan`     | `map → odom` publiée par slam_toolbox |
+
+### Paramètres principaux (`slam_params_solution.yaml`)
+
+| Paramètre                                         | Valeur                      |
+|---------------------------------------------------|-----------------------------|
+| `map_frame` / `odom_frame` / `base_frame`         | `map` / `odom` / `base_link` |
+| `scan_topic`                                      | `/scan`                     |
+| `resolution`                                      | 0.05 m (5 cm par cellule)   |
+| `max_laser_range`                                 | 8.0 m                       |
+| `minimum_travel_distance` / `minimum_travel_heading` | 0.20 m / 0.20 rad (~11°) |
+| `do_loop_closing`                                 | `true` (fermeture de boucle activée) |
+
+Un nouveau nœud n'est ajouté au graphe de poses que lorsque le robot s'est déplacé d'au moins 0.20 m ou a
+tourné d'au moins 0.20 rad.
+
+### Lancement
+
+```bash
+# Terminal 1
+ros2 launch robotics_labs slam_launch.py
+
+# Terminal 2 : téléopération au clavier
+ros2 run teleop_twist_keyboard teleop_twist_keyboard
+```
+
+Il faut **maintenir la touche** de déplacement enfoncée : le simulateur arrête le robot s'il ne reçoit aucune
+commande pendant 0,5 s.
+
+Sauvegarde de la carte (exercice 3) :
+
+```bash
+ros2 run nav2_map_server map_saver_cli -f ~/maze_slam_map
+```
+
+### RViz
+
+RViz2 est lancé sans configuration : charger `config/slam_config.rviz` (File > Open Config), ou configurer :
+
+- **Fixed Frame = `map`**
+- Map : `/map`
+- LaserScan : `/scan` (la configuration fournie affiche `/slam_toolbox/scan_visualization`)
+- TF
+- Path `/path/odom_raw` en **rouge** (odométrie brute)
+- Path `/path/slam` en **vert** (trajectoire corrigée par le SLAM)
+
+### Résultats observés
+
+- Surface explorée affichée par `slam_monitor_node` : environ **185 m²**, dont environ **172 m² libres**, pour
+  environ **179 m²** d'espace libre réel dans `maze.png` (15 m × 15 m).
+- Dérive odométrique compensée atteignant environ **23 m**.
+- Recalage brutal observé : la dérive affichée chute d'environ 16 m à environ 12,6 m et la carte est
+  réoptimisée.
+
+### Problèmes rencontrés
+
+- **Déformation locale de la carte** lorsque le robot frotte contre un mur : le simulateur fait glisser le robot
+  le long du mur, mais l'odométrie intègre toute la vitesse commandée. Elle peut aussi apparaître lors d'une
+  fausse fermeture de boucle dans des zones du labyrinthe qui se ressemblent.
+  Solutions : conduire lentement (~0,2 m/s), passer les portes au centre, durcir les seuils de fermeture de
+  boucle (`loop_match_minimum_response_coarse`, `loop_match_minimum_response_fine`,
+  `loop_match_minimum_chain_size`).
+- **Avertissement Ceres sur `num_threads`** au démarrage de `slam_toolbox` : sans conséquence sur le
+  fonctionnement.
+- **Erreur `rcl_shutdown` au Ctrl+C** : elle provient du simulateur fourni (`mock_slam_sim.py`) à l'arrêt et
+  n'affecte pas les résultats.
+
+### État d'avancement
+
+- Exercice 1 (configuration de `slam_toolbox`) : terminé.
+- Exercice 2 (nœud `slam_monitor_node` : trajectoires, dérive, surface explorée) : terminé.
+- Exercice 3 (fermeture de boucle et sauvegarde de la carte) : terminé, la carte sauvegardée avec
+  `map_saver_cli` est fournie dans `maps/maze_slam_map.pgm` et `maps/maze_slam_map.yaml` (résolution 0.05 m).
+
+---
+
 ## Configuration RViz
 
 ### Fixed Frame
 
-Pour tous les TP : **Fixed Frame = `odom`** (au TP3, `map` est aussi disponible grâce à la TF statique
-`map → odom`).
+Pour les TP1 à TP4 : **Fixed Frame = `odom`** (au TP3, `map` est aussi disponible grâce à la TF statique
+`map → odom`). Au TP5 : **Fixed Frame = `map`** (TF `map → odom` publiée par slam_toolbox).
 
 ### Affichages à ajouter (bouton Add)
 
@@ -392,6 +527,10 @@ Pour tous les TP : **Fixed Frame = `odom`** (au TP3, `map` est aussi disponible 
 | TP4 | Path         | `/path/wheel_odom`                         |
 | TP4 | Path         | `/path/filtered`                           |
 | TP4 | Odometry     | `/gps/odom` (mesures GPS brutes)           |
+| TP5 | Map          | `/map`                                     |
+| TP5 | LaserScan    | `/scan`                                    |
+| TP5 | Path         | `/path/odom_raw` (rouge)                   |
+| TP5 | Path         | `/path/slam` (vert)                        |
 
 Choisir une couleur différente pour chaque Path afin de comparer les trajectoires.
 
@@ -401,9 +540,10 @@ Choisir une couleur différente pour chaque Path afin de comparer les trajectoir
 |-------------------------|---------------------------------------------------------------------|-----------------------|
 | `config.rviz`           | Grid, RobotModel, TF, Odometry `/odom` et `/gps/local_pose`         | `mock_launch.py`      |
 | `tp_robotics.rviz`      | idem + Map `/map`, Path `/path/filtered`, `/path/ground_truth`, `/path/wheel_odom`, Odometry `/gps/odom` | chargement manuel |
+| `slam_config.rviz`      | Fixed Frame `map`, RobotModel, TF, Map `/map`, LaserScan, graphe slam_toolbox, Path `/path/odom_raw` et `/path/slam` | chargement manuel (TP5) |
 
 Chargement manuel : `rviz2 -d ~/ros2_ws/src/robotics_labs/config/tp_robotics.rviz`, ou File > Open Config
-dans RViz2. Aucune de ces configurations ne contient d'affichage LaserScan : il faut l'ajouter au TP3.
+dans RViz2. Seule `slam_config.rviz` contient un affichage LaserScan : il faut l'ajouter au TP3.
 
 ---
 
