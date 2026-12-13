@@ -17,6 +17,47 @@ simulés par des nœuds Python fournis avec le sujet.
 
 ---
 
+## Contributions
+
+Le tableau ci-dessous distingue le code fourni par l'enseignant de mon travail personnel. Chemins relatifs à
+`src/robotics_labs/` (sauf `README.md` et `.gitignore`, à la racine du dépôt).
+
+- **Fourni** : fichier fourni avec le sujet, utilisé sans modification (ou avec une simple correction).
+- **Squelette complété** : fichier fourni avec des TODO, que j'ai complétés.
+- **Écrit par moi** : fichier écrit ou maintenu entièrement par moi.
+
+| Fichier | Origine | Mon travail |
+|---------|---------|-------------|
+| `scripts/mock_maze_sim.py` | Fourni | — |
+| `scripts/mock_fusion_sim.py` | Fourni | — |
+| `scripts/mock_slam_sim.py` | Fourni | — |
+| `launch/slam_launch.py` | Fourni | — |
+| `maps/maze.png` | Fourni | — |
+| `scripts/mock_sensor_node.py` | Fourni | Correction pour le rendre fonctionnel (`import rclcpp` → `rclpy`, indentation) |
+| `src/kinematics_model.cpp` | Squelette complété | TP1 : cinématique directe et inverse |
+| `src/odometry_node.cpp` | Squelette complété | TP1 : subscriber `/joint_states`, extraction sécurisée des vitesses de roues, intégration d'Euler, publication de `/odom` et de la TF `odom → base_link` |
+| `launch/mock_launch.py` | Squelette complété | TP1 : ajout des nœuds et de la configuration RViz |
+| `src/coordinate_converter.cpp` | Squelette complété | TP2 : conversions WGS84 → ECEF → ENU |
+| `src/gps_georef_node.cpp` | Squelette complété | TP2 : origine locale, publication de `/gps/local_pose` |
+| `src/parser_nmea.cpp` | Squelette complété | TP2 bonus : checksum XOR, trame GGA ; ajout personnel de `parseRMC()` (vitesse, cap) et d'un `main()` de test |
+| `src/lidar_reactive_node.cpp` | Squelette complété | TP3 : freinage d'urgence, contrôleur proportionnel, évitement par 3 secteurs angulaires (TODO 7 optionnel non réalisé) |
+| `launch/mock_reactive_launch.py` | Squelette complété | TP3 : ajout du nœud réactif |
+| `src/fusion_evaluator_node.cpp` | Squelette complété | TP4 : erreur d'estimation, trajectoire `/path/filtered` |
+| `config/ekf_config.yaml` | Squelette complété | TP4 : matrices de fusion roues + IMU + GPS, mode 2D |
+| `launch/launch_tp4_ekf.py` | Squelette complété | TP4 : activation de l'EKF |
+| `src/slam_monitoring.cpp` | Squelette complété | TP5 : trajectoires `/path/odom_raw` et `/path/slam`, `lookupTransform` `map → base_link`, dérive compensée, surface explorée |
+| `config/slam_params_solution.yaml` | Squelette complété | TP5 : les 4 blocs TODO du modèle fourni |
+| `CMakeLists.txt` | Écrit par moi | Ajout des exécutables, scripts et dossiers installés au fil des TP |
+| `package.xml` | Écrit par moi | Ajout des dépendances au fil des TP |
+| `config/*.rviz` | Écrit par moi | Configurations RViz des TP |
+| `README.md` | Écrit par moi | Documentation du dépôt |
+| `.gitignore` | Écrit par moi | Exclusion des artefacts de compilation |
+
+Les énoncés et le code fourni appartiennent à l'enseignant, **Josselin Guéneron** (ESIX Normandie / Université
+de Caen), et sont réutilisés ici dans un cadre pédagogique.
+
+---
+
 ## Prérequis
 
 - Ubuntu 24.04 avec **ROS 2 Jazzy** installé (`/opt/ros/jazzy`)
@@ -401,7 +442,9 @@ sous la forme de la TF **`map → odom`**. L'odométrie conserve la TF `odom →
 
 ### Fichiers concernés
 
-- `config/slam_params_solution.yaml` : configuration de `slam_toolbox` (mode `mapping`, solveur Ceres)
+- `config/slam_params_solution.yaml` : configuration de `slam_toolbox` (mode `mapping`, solveur Ceres). Elle
+  s'appuie sur le mode de cartographie asynchrone en ligne (`online_async`) de
+  [slam_toolbox](https://github.com/SteveMacenski/slam_toolbox), lancé par `online_async_launch.py`.
 - `src/slam_monitoring.cpp` : nœud `slam_monitor_node`
   - TODO 1 : trajectoire odométrique brute publiée sur `/path/odom_raw` (limitée à 2000 poses)
   - TODO 2 : lecture de la TF `map → base_link` (`lookupTransform`) à 10 Hz
@@ -595,3 +638,11 @@ Les squelettes de code, les simulateurs (`scripts/mock_*.py`), les fichiers laun
 package sont fournis par l'enseignant, **Josselin Guéneron** (Université de Caen), dans le cadre du cours
 « Robotique Avancée pour les Systèmes Autonomes ». Les implémentations des exercices (sections marquées TODO)
 constituent mon travail personnel.
+
+---
+
+## Références
+
+- slam_toolbox (TP5) : https://github.com/SteveMacenski/slam_toolbox
+- robot_localization (TP4, EKF) : https://github.com/cra-ros-pkg/robot_localization
+- Documentation ROS 2 Jazzy : https://docs.ros.org/en/jazzy/
